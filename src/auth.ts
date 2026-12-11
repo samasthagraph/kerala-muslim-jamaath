@@ -7,6 +7,7 @@ import {prisma} from '@/lib/prisma';
 const credentialsSchema=z.object({email:z.email().max(254),password:z.string().min(1).max(200)});
 
 export const {handlers,auth,signIn,signOut}=NextAuth({
+  trustHost:process.env.AUTH_TRUST_HOST==='true',
   session:{strategy:'jwt'},
   pages:{signIn:'/admin/login'},
   providers:[Credentials({
