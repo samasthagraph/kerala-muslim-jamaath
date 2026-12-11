@@ -10,12 +10,12 @@ export function LoginForm(){
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError('');
     const data=new FormData(event.currentTarget);
-    const result=await signIn('credentials',{email:data.get('email'),password:data.get('password'),redirect:false,redirectTo:'/admin'});
+    const result=await signIn('credentials',{identifier:data.get('identifier'),password:data.get('password'),redirect:false,redirectTo:'/admin'});
     if(result?.error){setError('Email or password was not accepted.');setBusy(false);return;}
     router.push('/admin');
   }
   return <form className="admin-login-form" onSubmit={submit}>
-    <label>Email<input name="email" type="email" required autoComplete="username"/></label>
+    <label>Username or email<input name="identifier" type="text" required autoComplete="username"/></label>
     <label>Password<input name="password" type="password" required autoComplete="current-password"/></label>
     {error&&<p role="alert" className="login-error">{error}</p>}
     <button className="admin-save" type="submit" disabled={busy}>{busy?'Signing in…':'Sign in'}</button>

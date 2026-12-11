@@ -4,19 +4,19 @@ import bcrypt from 'bcryptjs';
 import {z} from 'zod';
 import {prisma} from '@/lib/prisma';
 
-const credentialsSchema=z.object({email:z.email().max(254),password:z.string().min(1).max(200)});
+const credentialsSchema=z.object({identifier:z.string().trim().min(3).max(254),password:z.string().min(1).max(200)});
 
 export const {handlers,auth,signIn,signOut}=NextAuth({
   trustHost:process.env.AUTH_TRUST_HOST==='true',
   session:{strategy:'jwt'},
   pages:{signIn:'/admin/login'},
   providers:[Credentials({
-    credentials:{email:{label:'Email',type:'email'},password:{label:'Password',type:'password'}},
+    credentials:{identifier:{label:'Username or email',type:'text'},password:{label:'Password',type:'password'}},
     authorize:async credentials=>{
       const parsed=credentialsSchema.safeParse(credentials);
       if(!parsed.success)return null;
-      const email=parsed.data.email.toLowerCase();
-      const user=await prisma.user.findUnique({where:{email}});
+      const identifier=parsed.data.identifier.toLowerCase();
+      const user=await prisma.user.findFirst({where:{OR:[{username:identifier},{email:identifier}]}});
       if(!user?.active||!(await bcrypt.compare(parsed.data.password,user.passwordHash)))return null;
       return {id:user.id,name:user.name,email:user.email,role:user.role,districtId:user.districtId};
     }

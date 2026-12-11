@@ -19,7 +19,7 @@ A bilingual Next.js App Router foundation for the Kerala Muslim Jamaath public w
 4. Run `npm run db:generate`, `npm run db:deploy` and `npm run dev`.
 5. Open `http://localhost:3000/en` or `http://localhost:3000/ml`.
 
-The public website works without database-backed content. Admin access at `/admin` requires an account. To create the first Super Admin, set `CMS_BOOTSTRAP_ADMIN_NAME`, `CMS_BOOTSTRAP_ADMIN_EMAIL` and a 14+ character `CMS_BOOTSTRAP_ADMIN_PASSWORD` in the ignored `.env` file, then run `npm run db:admin:create`; remove those bootstrap values after creation. Content records are stored in MySQL, with server-side session and role checks; only Super Admins can publish, and Reviewers can approve submissions. Published bilingual content is served from a public-only API. Contact form submissions, media upload, user administration, settings and the other CMS modules still need their own server-backed workflows.
+The public website works without database-backed content. Admin access at `/admin` requires an account. To create the first Super Admin, set `CMS_BOOTSTRAP_ADMIN_USERNAME`, an 11+ character `CMS_BOOTSTRAP_ADMIN_PASSWORD`, and optionally `CMS_BOOTSTRAP_ADMIN_NAME` in the ignored `.env` file, then run `npm run db:admin:create`; remove those bootstrap values after creation. Admins can sign in with username or email. Content records are stored in MySQL, with server-side session and role checks; only Super Admins can publish, and Reviewers can approve submissions. Published bilingual content is served from a public-only API. Contact form submissions, media upload, user administration, settings and the other CMS modules still need their own server-backed workflows.
 
 ## Before production
 
