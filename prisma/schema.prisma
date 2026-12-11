@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  SUPER_ADMIN
+  CONTENT_ADMIN
+  MEDIA_EDITOR
+  DISTRICT_EDITOR
+  REVIEWER
+}
+enum Status {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+enum Visibility {
+  PUBLIC
+  PRIVATE
+}
+enum MediaKind {
+  IMAGE
+  VIDEO
+  DOCUMENT
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  passwordHash  String
+  role          Role     @default(REVIEWER)
+  districtId    String?
+  district      District? @relation(fields: [districtId], references: [id])
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  auditEvents   AuditLog[]
+  authored      ContentRecord[] @relation("Author")
+  reviewed      ContentRecord[] @relation("Reviewer")
+  @@index([role, active])
+}
+
+model ContentRecord {
+  id            String     @id @default(cuid())
+  kind          String
+  slugEn        String
+  slugMl        String?
+  titleEn       String
+  titleMl       String?
+  summaryEn     String?    @db.Text
+  summaryMl     String?    @db.Text
+  bodyEn        String?    @db.Text
+  bodyMl        String?    @db.Text
+  metadataEn    Json?
+  metadataMl    Json?
+  payload       Json?
+  status        Status     @default(DRAFT)
+  visibility    Visibility @default(PRIVATE)
+  displayOrder  Int        @default(0)
+  featured      Boolean    @default(false)
+  publishAt     DateTime?
+  publishedAt   DateTime?
+  authorId      String
+  reviewerId    String?
+  author        User       @relation("Author", fields: [authorId], references: [id])
+  reviewer      User?      @relation("Reviewer", fields: [reviewerId], references: [id])
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  @@unique([kind, slugEn])
+  @@index([kind, status, visibility, publishAt])
+  @@index([kind, displayOrder])
+  @@index([publishedAt])
+}
+
+model District {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  nameEn         String
+  nameMl         String?
+  addressEn      String?  @db.Text
+  addressMl      String?  @db.Text
+  telephone      String?
+  email          String?
+  whatsapp       String?
+  mapUrl         String?
+  approved       Boolean  @default(false)
+  editorUsers    User[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  @@index([approved, slug])
+}
+
+model MediaAsset {
+  id           String    @id @default(cuid())
+  objectKey    String    @unique
+  kind         MediaKind
+  mimeType     String
+  sizeBytes    Int
+  altEn        String?
+  altMl        String?
+  uploadedBy   String
+  createdAt    DateTime  @default(now())
+  @@index([kind, createdAt])
+}
+
+model HomepageSection {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  titleEn     String
+  titleMl     String?
+  enabled     Boolean  @default(true)
+  displayOrder Int
+  settings    Json?
+  @@index([enabled, displayOrder])
+}
+
+model ContactEnquiry {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  subject     String
+  message     String   @db.Text
+  status      String   @default("NEW")
+  createdAt   DateTime @default(now())
+  @@index([status, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorId     String?
+  actor       User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action      String
+  entityType  String
+  entityId    String?
+  details     Json?
+  createdAt   DateTime @default(now())
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+}

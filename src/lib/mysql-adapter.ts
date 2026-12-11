@@ -1,0 +1,27 @@
+import {PrismaMariaDb} from '@prisma/adapter-mariadb';
+import {readFileSync} from 'node:fs';
+
+/** Build a MySQL adapter from a mysql:// URL while requiring TLS for hosted databases. */
+export function createMysqlAdapter(connectionString:string){
+  const url=new URL(connectionString);
+  if(url.protocol!=='mysql:'&&url.protocol!=='mariadb:'){
+    throw new Error('DATABASE_URL must use the mysql:// or mariadb:// protocol.');
+  }
+  const sslMode=url.searchParams.get('ssl-mode')?.toUpperCase();
+  if(sslMode&&sslMode!=='REQUIRED'&&sslMode!=='VERIFY_CA'&&sslMode!=='VERIFY_IDENTITY'){
+    throw new Error('DATABASE_URL uses an unsupported ssl-mode.');
+  }
+  const database=decodeURIComponent(url.pathname.replace(/^\//,''));
+  if(!database)throw new Error('DATABASE_URL must include a database name.');
+  const caPath=process.env.DATABASE_CA_CERT_PATH;
+  return new PrismaMariaDb({
+    host:url.hostname,
+    port:Number(url.port||3306),
+    user:decodeURIComponent(url.username),
+    password:decodeURIComponent(url.password),
+    database,
+    ssl:sslMode?{ca:caPath?readFileSync(caPath,'utf8'):undefined,rejectUnauthorized:true}:undefined,
+    connectionLimit:5,
+    connectTimeout:10_000,
+  });
+}
