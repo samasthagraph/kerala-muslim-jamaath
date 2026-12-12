@@ -1,5 +1,6 @@
 import {PrismaMariaDb} from '@prisma/adapter-mariadb';
 import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 
 /** Build a MySQL adapter from a mysql:// URL while requiring TLS for hosted databases. */
 export function createMysqlAdapter(connectionString:string){
@@ -13,14 +14,16 @@ export function createMysqlAdapter(connectionString:string){
   }
   const database=decodeURIComponent(url.pathname.replace(/^\//,''));
   if(!database)throw new Error('DATABASE_URL must include a database name.');
-  const caPath=process.env.DATABASE_CA_CERT_PATH;
+  const caPath=process.env.DATABASE_CA_CERT_PATH||join(process.cwd(),'certs','aiven-ca.pem');
+  let ca:string|undefined;
+  if(sslMode){try{ca=readFileSync(caPath,'utf8')}catch{throw new Error(`Could not read the database CA certificate at ${caPath}. Set DATABASE_CA_CERT_PATH to a deployed certificate file.`)}}
   return new PrismaMariaDb({
     host:url.hostname,
     port:Number(url.port||3306),
     user:decodeURIComponent(url.username),
     password:decodeURIComponent(url.password),
     database,
-    ssl:sslMode?{ca:caPath?readFileSync(caPath,'utf8'):undefined,rejectUnauthorized:true}:undefined,
+    ssl:sslMode?{ca,rejectUnauthorized:true}:undefined,
     connectionLimit:5,
     connectTimeout:10_000,
   });

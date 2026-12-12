@@ -7,7 +7,9 @@ import {prisma} from '@/lib/prisma';
 const credentialsSchema=z.object({identifier:z.string().trim().min(3).max(254),password:z.string().min(1).max(200)});
 
 export const {handlers,auth,signIn,signOut}=NextAuth({
-  trustHost:process.env.AUTH_TRUST_HOST==='true',
+  // Vercel terminates TLS before proxying requests to the function. Explicitly trust
+  // the platform host so Auth.js does not fail every production callback.
+  trustHost:process.env.AUTH_TRUST_HOST==='true'||!!process.env.VERCEL,
   session:{strategy:'jwt'},
   pages:{signIn:'/admin/login'},
   providers:[Credentials({

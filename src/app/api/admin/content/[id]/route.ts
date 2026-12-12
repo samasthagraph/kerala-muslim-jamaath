@@ -5,7 +5,7 @@ import {prisma} from '@/lib/prisma';
 import {canEditContent,canPublish} from '@/lib/cms-access';
 
 export const runtime='nodejs';
-const inputSchema=z.object({type:z.string().min(1).max(80),route:z.string().min(1).max(240),titleEn:z.string().min(1).max(240),titleMl:z.string().max(240).optional(),summaryEn:z.string().max(3000).optional(),summaryMl:z.string().max(3000).optional(),status:z.enum(['Draft','In review','Approved','Scheduled','Published','Archived']),displayOrder:z.number().int().min(0).max(100000).optional()});
+const inputSchema=z.object({type:z.string().min(1).max(80),route:z.string().min(1).max(240),titleEn:z.string().min(1).max(240),titleMl:z.string().max(240).optional(),summaryEn:z.string().max(3000).optional(),summaryMl:z.string().max(3000).optional(),bodyEn:z.string().max(20000).optional(),bodyMl:z.string().max(20000).optional(),imageUrl:z.string().max(2000).optional(),ctaLabelEn:z.string().max(120).optional(),ctaLabelMl:z.string().max(120).optional(),ctaUrl:z.string().max(240).optional(),status:z.enum(['Draft','In review','Approved','Scheduled','Published','Archived']),displayOrder:z.number().int().min(0).max(100000).optional()});
 const statusToDb={'Draft':'DRAFT','In review':'IN_REVIEW','Approved':'APPROVED','Scheduled':'SCHEDULED','Published':'PUBLISHED','Archived':'ARCHIVED'} as const;
 const routePath=(value:string)=>{const path=value.trim().replace(/^\/+|\/+$/g,'').replace(/^(en|ml)(?=\/|$)/,'');return path?`/${path}`:'/'};
 export async function PUT(request:Request,{params}:{params:Promise<{id:string}>}){
@@ -17,7 +17,7 @@ export async function PUT(request:Request,{params}:{params:Promise<{id:string}>}
   try{
     const record=await prisma.$transaction(async tx=>{
       const existing=await tx.contentRecord.findUnique({where:{id}});if(!existing)throw new Error('NOT_FOUND');
-      const updated=await tx.contentRecord.update({where:{id},data:{kind,slugEn,titleEn:input.titleEn.trim(),titleMl:input.titleMl?.trim()||null,summaryEn:input.summaryEn?.trim()||null,summaryMl:input.summaryMl?.trim()||null,status:statusToDb[input.status],visibility:input.status==='Published'?'PUBLIC':'PRIVATE',displayOrder:input.displayOrder??existing.displayOrder,publishedAt:input.status==='Published'?(existing.publishedAt??new Date()):null,payload:{route}}});
+      const updated=await tx.contentRecord.update({where:{id},data:{kind,slugEn,titleEn:input.titleEn.trim(),titleMl:input.titleMl?.trim()||null,summaryEn:input.summaryEn?.trim()||null,summaryMl:input.summaryMl?.trim()||null,bodyEn:input.bodyEn?.trim()||null,bodyMl:input.bodyMl?.trim()||null,status:statusToDb[input.status],visibility:input.status==='Published'?'PUBLIC':'PRIVATE',displayOrder:input.displayOrder??existing.displayOrder,publishedAt:input.status==='Published'?(existing.publishedAt??new Date()):null,payload:{route,imageUrl:input.imageUrl??'',ctaLabelEn:input.ctaLabelEn??'',ctaLabelMl:input.ctaLabelMl??'',ctaUrl:input.ctaUrl??''}}});
       await tx.auditLog.create({data:{actorId:session.user.id,action:'CONTENT_UPDATE',entityType:'ContentRecord',entityId:id,details:{route,kind}}});return updated;
     });
     return NextResponse.json({id:record.id,type:record.kind,route,status:record.status,titleEn:record.titleEn});
