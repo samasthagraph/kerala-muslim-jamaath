@@ -17,11 +17,13 @@ export async function PUT(request:Request,{params}:{params:Promise<{id:string}>}
   try{
     const record=await prisma.$transaction(async tx=>{
       const existing=await tx.contentRecord.findUnique({where:{id}});if(!existing)throw new Error('NOT_FOUND');
+      const isDemo=existing.payload&&typeof existing.payload==='object'&&!Array.isArray(existing.payload)&&(existing.payload as Record<string,unknown>).demo===true;
+      if(input.status==='Published'&&isDemo&&input.titleEn.toLowerCase().includes('[demo]'))throw new Error('DEMO_NEEDS_EDIT');
       const updated=await tx.contentRecord.update({where:{id},data:{kind,slugEn,titleEn:input.titleEn.trim(),titleMl:input.titleMl?.trim()||null,summaryEn:input.summaryEn?.trim()||null,summaryMl:input.summaryMl?.trim()||null,bodyEn:input.bodyEn?.trim()||null,bodyMl:input.bodyMl?.trim()||null,status:statusToDb[input.status],visibility:input.status==='Published'?'PUBLIC':'PRIVATE',displayOrder:input.displayOrder??existing.displayOrder,publishedAt:input.status==='Published'?(existing.publishedAt??new Date()):null,payload:{route,imageUrl:input.imageUrl??'',ctaLabelEn:input.ctaLabelEn??'',ctaLabelMl:input.ctaLabelMl??'',ctaUrl:input.ctaUrl??''}}});
       await tx.auditLog.create({data:{actorId:session.user.id,action:'CONTENT_UPDATE',entityType:'ContentRecord',entityId:id,details:{route,kind}}});return updated;
     });
     return NextResponse.json({id:record.id,type:record.kind,route,status:record.status,titleEn:record.titleEn});
-  }catch(error){const message=error instanceof Error?error.message:'';if(message==='NOT_FOUND')return NextResponse.json({error:'Content not found.'},{status:404});return NextResponse.json({error:'Could not update this item. Check for a duplicate route.'},{status:409});}
+  }catch(error){const message=error instanceof Error?error.message:'';if(message==='NOT_FOUND')return NextResponse.json({error:'Content not found.'},{status:404});if(message==='DEMO_NEEDS_EDIT')return NextResponse.json({error:'Replace the demo title and edit the content before publishing.'},{status:409});return NextResponse.json({error:'Could not update this item. Check for a duplicate route.'},{status:409});}
 }
 export async function DELETE(_request:Request,{params}:{params:Promise<{id:string}>}){
   const session=await auth();if(!session?.user)return NextResponse.json({error:'Unauthorized'},{status:401});
