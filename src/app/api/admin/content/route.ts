@@ -16,7 +16,7 @@ const routePayload=(payload:unknown)=>payload&&typeof payload==='object'&&'route
 function toEntry(record:{id:string;kind:string;slugEn:string;titleEn:string;titleMl:string|null;summaryEn:string|null;summaryMl:string|null;bodyEn:string|null;bodyMl:string|null;status:keyof typeof dbToStatus;updatedAt:Date;displayOrder:number;payload:unknown}){const payload=record.payload&&typeof record.payload==='object'&&!Array.isArray(record.payload)?record.payload as Record<string,unknown>:{};return{id:record.id,type:record.kind,route:routePayload(record.payload),status:dbToStatus[record.status],updated:record.updatedAt.toISOString(),titleEn:record.titleEn,titleMl:record.titleMl??'',summaryEn:record.summaryEn??'',summaryMl:record.summaryMl??'',bodyEn:record.bodyEn??'',bodyMl:record.bodyMl??'',imageUrl:typeof payload.imageUrl==='string'?payload.imageUrl:'',ctaLabelEn:typeof payload.ctaLabelEn==='string'?payload.ctaLabelEn:'',ctaLabelMl:typeof payload.ctaLabelMl==='string'?payload.ctaLabelMl:'',ctaUrl:typeof payload.ctaUrl==='string'?payload.ctaUrl:'',displayOrder:record.displayOrder,isDemo:payload.demo===true};}
 export async function GET(){
   const session=await auth();if(!session?.user)return NextResponse.json({error:'Unauthorized'},{status:401});
-  if(canEditContent(session.user.role))await prisma.$transaction(tx=>ensureDemoContent(tx,session.user.id));
+  if(canEditContent(session.user.role))await ensureDemoContent(prisma,session.user.id);
   const records=await prisma.contentRecord.findMany({orderBy:[{displayOrder:'asc'},{updatedAt:'desc'}],take:250});
   return NextResponse.json(records.map(toEntry),{headers:{'Cache-Control':'no-store'}});
 }

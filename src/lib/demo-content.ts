@@ -1,5 +1,5 @@
 import {initiatives,stories} from '@/data/site';
-import type {Prisma} from '@/generated/prisma/client';
+import type {Prisma,PrismaClient} from '@/generated/prisma/client';
 
 type SeedItem={kind:string;slug:string;route:string;titleEn:string;titleMl:string;summaryEn:string;summaryMl:string;bodyEn?:string;bodyMl?:string;imageUrl?:string;ctaLabelEn?:string;ctaLabelMl?:string;ctaUrl?:string;displayOrder?:number};
 const reviewNote='Illustrative website content. Replace with verified organisational information before publication as official content.';
@@ -30,22 +30,25 @@ const items:SeedItem[]=[
  {kind:'Downloads',slug:'publications-preview',route:'/downloads/publication',titleEn:'Publications and resources',titleMl:'പ്രസിദ്ധീകരണങ്ങളും വിഭവങ്ങളും',summaryEn:'Sample publication listing · add verified document details and a public file link.',summaryMl:'മാതൃകാ പ്രസിദ്ധീകരണ പട്ടിക · സ്ഥിരീകരിച്ച രേഖാ വിവരങ്ങളും പൊതു ലിങ്കും ചേർക്കുക.',bodyEn:reviewNote},
 ];
 
-export async function ensureDemoContent(tx:Prisma.TransactionClient,authorId:string){
+export async function ensureDemoContent(db:PrismaClient,authorId:string){
  const kinds=[...new Set(items.map(item=>item.kind))];
- const existing=await tx.contentRecord.findMany({where:{kind:{in:kinds}},select:{id:true,kind:true,slugEn:true,status:true,visibility:true,payload:true}});
+ const existing=await db.contentRecord.findMany({where:{kind:{in:kinds}},select:{id:true,kind:true,slugEn:true,status:true,visibility:true,payload:true}});
  const byKey=new Map(existing.map(row=>[`${row.kind}:${row.slugEn}`,row]));
  const managed=new Set(items.map(item=>`${item.kind}:${item.slug}`));
  const stale=existing.filter(row=>{const payload=row.payload&&typeof row.payload==='object'&&!Array.isArray(row.payload)?row.payload as Record<string,unknown>:{};return payload.demo===true&&!managed.has(`${row.kind}:${row.slugEn}`)});
- if(stale.length)await tx.contentRecord.deleteMany({where:{id:{in:stale.map(row=>row.id)}}});
- let created=0;let published=0;
+ if(stale.length)await db.contentRecord.deleteMany({where:{id:{in:stale.map(row=>row.id)}}});
+ const missing:Prisma.ContentRecordCreateManyInput[]=[];
+ const needsPublishing:Array<{id:string;item:SeedItem;payload:Record<string,string|boolean>}>=[];
  for(const item of items){
   const current=byKey.get(`${item.kind}:${item.slug}`);
   const payload={route:item.route,imageUrl:item.imageUrl??'',ctaLabelEn:item.ctaLabelEn??'',ctaLabelMl:item.ctaLabelMl??'',ctaUrl:item.ctaUrl??'',demo:true};
-  if(!current){await tx.contentRecord.create({data:{kind:item.kind,slugEn:item.slug,titleEn:item.titleEn,titleMl:item.titleMl,summaryEn:item.summaryEn,summaryMl:item.summaryMl,bodyEn:item.bodyEn??null,bodyMl:item.bodyMl??null,status:'PUBLISHED',visibility:'PUBLIC',displayOrder:item.displayOrder??0,featured:false,publishedAt:new Date(),authorId,payload}});created++;continue;}
+  if(!current){missing.push({kind:item.kind,slugEn:item.slug,titleEn:item.titleEn,titleMl:item.titleMl,summaryEn:item.summaryEn,summaryMl:item.summaryMl,bodyEn:item.bodyEn??null,bodyMl:item.bodyMl??null,status:'PUBLISHED',visibility:'PUBLIC',displayOrder:item.displayOrder??0,featured:false,publishedAt:new Date(),authorId,payload});continue;}
   const oldPayload=current.payload&&typeof current.payload==='object'&&!Array.isArray(current.payload)?current.payload as Record<string,unknown>:{};
   if(oldPayload.demo===true&&(current.status!=='PUBLISHED'||current.visibility!=='PUBLIC')){
-   await tx.contentRecord.update({where:{id:current.id},data:{titleEn:item.titleEn,titleMl:item.titleMl,summaryEn:item.summaryEn,summaryMl:item.summaryMl,bodyEn:item.bodyEn??null,bodyMl:item.bodyMl??null,status:'PUBLISHED',visibility:'PUBLIC',displayOrder:item.displayOrder??0,publishedAt:new Date(),payload}});published++;
+   needsPublishing.push({id:current.id,item,payload});
   }
  }
- return {created,published};
+ if(missing.length)await db.contentRecord.createMany({data:missing,skipDuplicates:true});
+ for(const row of needsPublishing){const{item,payload}=row;await db.contentRecord.update({where:{id:row.id},data:{titleEn:item.titleEn,titleMl:item.titleMl,summaryEn:item.summaryEn,summaryMl:item.summaryMl,bodyEn:item.bodyEn??null,bodyMl:item.bodyMl??null,status:'PUBLISHED',visibility:'PUBLIC',displayOrder:item.displayOrder??0,publishedAt:new Date(),payload}})}
+ return {created:missing.length,published:needsPublishing.length};
 }
