@@ -8,6 +8,7 @@ export const runtime='nodejs';
 const input=z.array(z.object({key:z.string(),titleEn:z.string().min(1).max(160),titleMl:z.string().max(160).nullable(),enabled:z.boolean(),displayOrder:z.number().int().min(0).max(1000)})).max(30);
 export async function GET(){
   const session=await auth();if(!session?.user)return NextResponse.json({error:'Unauthorized'},{status:401});
+  await prisma.$transaction(async tx=>{for(const[displayOrder,section]of homepageSections.entries())await tx.homepageSection.upsert({where:{key:section.key},update:{},create:{key:section.key,titleEn:section.titleEn,titleMl:section.titleMl,enabled:true,displayOrder}})});
   const rows=await prisma.homepageSection.findMany({orderBy:{displayOrder:'asc'}});
   const byKey=new Map(rows.map(row=>[row.key,row]));
   return NextResponse.json(homepageSections.map((definition,index)=>{const row=byKey.get(definition.key);return{key:definition.key,type:definition.type,titleEn:row?.titleEn??definition.titleEn,titleMl:row?.titleMl??definition.titleMl,enabled:row?.enabled??true,displayOrder:row?.displayOrder??index}}));
