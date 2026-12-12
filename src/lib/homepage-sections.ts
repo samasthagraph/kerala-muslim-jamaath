@@ -1,0 +1,15 @@
+export const homepageSections = [
+  { key: 'hero', type: 'Hero banners', titleEn: 'Featured', titleMl: 'പ്രധാന ഉള്ളടക്കം' },
+  { key: 'announcements', type: 'Announcements', titleEn: 'Announcements', titleMl: 'അറിയിപ്പുകൾ' },
+  { key: 'about', type: 'Pages', titleEn: 'About the organisation', titleMl: 'സംഘടനയെക്കുറിച്ച്' },
+  { key: 'impact', type: 'Impact statistics', titleEn: 'Impact statistics', titleMl: 'പ്രവർത്തന വിവരങ്ങൾ' },
+  { key: 'initiatives', type: 'Initiatives', titleEn: 'Initiatives', titleMl: 'സംരംഭങ്ങൾ' },
+  { key: 'leadership', type: 'Leadership', titleEn: 'Leadership', titleMl: 'നേതൃത്വം' },
+  { key: 'news', type: 'News & categories', titleEn: 'News', titleMl: 'വാർത്തകൾ' },
+  { key: 'events', type: 'Events', titleEn: 'Events', titleMl: 'പരിപാടികൾ' },
+  { key: 'gallery', type: 'Photo albums', titleEn: 'Photo albums', titleMl: 'ഫോട്ടോ ആൽബങ്ങൾ' },
+  { key: 'videos', type: 'Video gallery', titleEn: 'Videos', titleMl: 'വീഡിയോകൾ' },
+  { key: 'organisations', type: 'Organisations', titleEn: 'Associated organisations', titleMl: 'ബന്ധപ്പെട്ട സംഘടനകൾ' },
+  { key: 'districts', type: 'District directory', titleEn: 'District directory', titleMl: 'ജില്ലാ ഡയറക്ടറി' },
+  { key: 'downloads', type: 'Downloads', titleEn: 'Publications', titleMl: 'പ്രസിദ്ധീകരണങ്ങൾ' },
+] as const;
