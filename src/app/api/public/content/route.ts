@@ -15,7 +15,7 @@ export async function GET(request:Request){
     if(!payload||typeof payload!=='object'||Array.isArray(payload)||!('route' in payload)||typeof payload.route!=='string')return false;
     const savedRoute=payload.route.replace(/\/$/,'')||'/';
     const pageRoute=`/${normalized}`.replace(/\/$/,'')||'/';
-    return all||savedRoute===pageRoute||(includeChildren&&pageRoute!=='/'&&savedRoute.startsWith(`${pageRoute}/`));
+    return all||savedRoute===pageRoute||(includeChildren&&(pageRoute==='/'||savedRoute.startsWith(`${pageRoute}/`)));
   }).map(record=>{const payload=record.payload&&typeof record.payload==='object'&&!Array.isArray(record.payload)?record.payload as Record<string,unknown>:{};return{id:record.id,type:record.kind,route:typeof payload.route==='string'?payload.route:'/',status:'Published',updated:record.updatedAt.toISOString(),titleEn:record.titleEn,titleMl:record.titleMl??'',summaryEn:record.summaryEn??'',summaryMl:record.summaryMl??'',bodyEn:record.bodyEn??'',bodyMl:record.bodyMl??'',imageUrl:typeof payload.imageUrl==='string'?payload.imageUrl:'',ctaLabelEn:typeof payload.ctaLabelEn==='string'?payload.ctaLabelEn:'',ctaLabelMl:typeof payload.ctaLabelMl==='string'?payload.ctaLabelMl:'',ctaUrl:typeof payload.ctaUrl==='string'?payload.ctaUrl:'',displayOrder:record.displayOrder}});
   return NextResponse.json(entries,{headers:{'Cache-Control':'public, s-maxage=60, stale-while-revalidate=300'}});
 }
