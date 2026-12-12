@@ -29,6 +29,13 @@ export async function DELETE(_request:Request,{params}:{params:Promise<{id:strin
   const session=await auth();if(!session?.user)return NextResponse.json({error:'Unauthorized'},{status:401});
   if(!canEditContent(session.user.role))return NextResponse.json({error:'Forbidden'},{status:403});
   const {id}=await params;
-  try{await prisma.$transaction(async tx=>{await tx.contentRecord.delete({where:{id}});await tx.auditLog.create({data:{actorId:session.user.id,action:'CONTENT_DELETE',entityType:'ContentRecord',entityId:id}});});return NextResponse.json({ok:true});}
-  catch{return NextResponse.json({error:'Content not found.'},{status:404});}
+  try{await prisma.$transaction(async tx=>{
+    const record=await tx.contentRecord.findUnique({where:{id},select:{id:true,kind:true,slugEn:true,payload:true}});
+    if(!record)throw new Error('NOT_FOUND');
+    const payload=record.payload&&typeof record.payload==='object'&&!Array.isArray(record.payload)?record.payload as Record<string,unknown>:{};
+    const isDemo=payload.demo===true;
+    await tx.contentRecord.delete({where:{id}});
+    await tx.auditLog.create({data:{actorId:session.user.id,action:'CONTENT_DELETE',entityType:isDemo?'DemoContentSeed':'ContentRecord',entityId:isDemo?`${record.kind}:${record.slugEn}`:id,details:{kind:record.kind,slugEn:record.slugEn,demo:isDemo}}});
+  });return NextResponse.json({ok:true});}
+  catch(error){if(error instanceof Error&&error.message==='NOT_FOUND')return NextResponse.json({error:'Content not found.'},{status:404});return NextResponse.json({error:'Could not remove this item.'},{status:500});}
 }

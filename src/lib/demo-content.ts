@@ -33,6 +33,10 @@ const items:SeedItem[]=[
 export async function ensureDemoContent(db:PrismaClient,authorId:string){
  const kinds=[...new Set(items.map(item=>item.kind))];
  const existing=await db.contentRecord.findMany({where:{kind:{in:kinds}},select:{id:true,kind:true,slugEn:true,status:true,visibility:true,payload:true}});
+ // A deleted demo entry must stay deleted. Keep tombstones in the audit table so
+ // bootstrap never re-creates an item on the next admin page load.
+ const deletedDemos=await db.auditLog.findMany({where:{action:'CONTENT_DELETE',entityType:'DemoContentSeed'},select:{entityId:true}});
+ const deletedDemoKeys=new Set(deletedDemos.flatMap(row=>row.entityId?[row.entityId]:[]));
  const byKey=new Map(existing.map(row=>[`${row.kind}:${row.slugEn}`,row]));
  const managed=new Set(items.map(item=>`${item.kind}:${item.slug}`));
  const stale=existing.filter(row=>{const payload=row.payload&&typeof row.payload==='object'&&!Array.isArray(row.payload)?row.payload as Record<string,unknown>:{};return payload.demo===true&&!managed.has(`${row.kind}:${row.slugEn}`)});
@@ -40,9 +44,10 @@ export async function ensureDemoContent(db:PrismaClient,authorId:string){
  const missing:Prisma.ContentRecordCreateManyInput[]=[];
  const needsPublishing:Array<{id:string;item:SeedItem;payload:Record<string,string|boolean>}>=[];
  for(const item of items){
-  const current=byKey.get(`${item.kind}:${item.slug}`);
+  const key=`${item.kind}:${item.slug}`;
+  const current=byKey.get(key);
   const payload={route:item.route,imageUrl:item.imageUrl??'',ctaLabelEn:item.ctaLabelEn??'',ctaLabelMl:item.ctaLabelMl??'',ctaUrl:item.ctaUrl??'',demo:true};
-  if(!current){missing.push({kind:item.kind,slugEn:item.slug,titleEn:item.titleEn,titleMl:item.titleMl,summaryEn:item.summaryEn,summaryMl:item.summaryMl,bodyEn:item.bodyEn??null,bodyMl:item.bodyMl??null,status:'PUBLISHED',visibility:'PUBLIC',displayOrder:item.displayOrder??0,featured:false,publishedAt:new Date(),authorId,payload});continue;}
+  if(!current){if(!deletedDemoKeys.has(key))missing.push({kind:item.kind,slugEn:item.slug,titleEn:item.titleEn,titleMl:item.titleMl,summaryEn:item.summaryEn,summaryMl:item.summaryMl,bodyEn:item.bodyEn??null,bodyMl:item.bodyMl??null,status:'PUBLISHED',visibility:'PUBLIC',displayOrder:item.displayOrder??0,featured:false,publishedAt:new Date(),authorId,payload});continue;}
   const oldPayload=current.payload&&typeof current.payload==='object'&&!Array.isArray(current.payload)?current.payload as Record<string,unknown>:{};
   if(oldPayload.demo===true&&(current.status!=='PUBLISHED'||current.visibility!=='PUBLIC')){
    needsPublishing.push({id:current.id,item,payload});
