@@ -14,7 +14,7 @@ A bilingual Next.js App Router foundation for the Kerala Muslim Jamaath public w
 ## Run locally
 
 1. Install Node.js 20.9 or newer and create an Aiven MySQL service/database.
-2. Copy `.env.example` to `.env`; point `DATABASE_URL` at the Aiven `KMJ-Website` database and add a random `AUTH_SECRET`. This Aiven server preserves database-name case. The Aiven CA certificate is stored at `certs/aiven-ca.pem` and referenced by `DATABASE_CA_CERT_PATH`.
+2. Copy `.env.example` to `.env`; point `DATABASE_URL` at the Aiven `KMJ-Website` database and add a random `AUTH_SECRET`. This Aiven server preserves database-name case. The Aiven CA certificate is stored at `certs/aiven-ca.pem` and referenced by `DATABASE_CA_CERT_PATH`. `DB_CONNECTION_LIMIT` defaults to one per serverless instance to keep connection use modest on hosted MySQL; raise only if the database plan allows it.
 3. Run `npm install`.
 4. Run `npm run db:generate`, `npm run db:deploy` and `npm run dev`.
 5. Open `http://localhost:3000/en` or `http://localhost:3000/ml`.

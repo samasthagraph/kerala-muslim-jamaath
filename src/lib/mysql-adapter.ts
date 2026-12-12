@@ -14,6 +14,12 @@ export function createMysqlAdapter(connectionString:string){
   }
   const database=decodeURIComponent(url.pathname.replace(/^\//,''));
   if(!database)throw new Error('DATABASE_URL must include a database name.');
+  // Vercel creates a separate adapter pool per serverless instance. Keep the
+  // default small so bursts of functions do not exhaust a small hosted MySQL tier.
+  const connectionLimit=Number(process.env.DB_CONNECTION_LIMIT??1);
+  if(!Number.isInteger(connectionLimit)||connectionLimit<1||connectionLimit>10){
+    throw new Error('DB_CONNECTION_LIMIT must be an integer between 1 and 10.');
+  }
   const caPath=process.env.DATABASE_CA_CERT_PATH||join(process.cwd(),'certs','aiven-ca.pem');
   let ca:string|undefined;
   if(sslMode){try{ca=readFileSync(caPath,'utf8')}catch{throw new Error(`Could not read the database CA certificate at ${caPath}. Set DATABASE_CA_CERT_PATH to a deployed certificate file.`)}}
@@ -24,7 +30,7 @@ export function createMysqlAdapter(connectionString:string){
     password:decodeURIComponent(url.password),
     database,
     ssl:sslMode?{ca,rejectUnauthorized:true}:undefined,
-    connectionLimit:5,
+    connectionLimit,
     connectTimeout:10_000,
   });
 }
